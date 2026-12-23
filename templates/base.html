@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Estimate your doubles pickleball performance rating from game scores and player ratings.">
+    <meta name="author" content="Eapen Kuruvilla">
+    <meta name="google-site-verification" content="72jX2-K9GzZicJUFogXYcl1dHLQ3LbdqHmnYlGHPtMM">
+    <title>{% block title %}Pickleball rating estimator{% endblock %} · Courtform</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='court.css') }}">
+</head>
+<body>
+    <header class="masthead">
+        <div class="wrap header-inner">
+            <a class="brand" href="{{ url_for('adder_page') }}"><i class="brand-ball" aria-hidden="true"></i>Courtform</a>
+            <nav aria-label="Main navigation">
+                <a href="{{ url_for('adder_page') }}">Estimator</a>
+                <a href="#method">How it works</a>
+            </nav>
+        </div>
+    </header>
+    <main class="wrap">
+        <section class="hero">
+            <div class="hero-copy">{% block hero %}{% endblock %}</div>
+            <img src="{{ url_for('static', filename='court.webp') }}" alt="" class="hero-photo">
+        </section>
+        {% block content %}{% endblock %}
+        <details id="method">
+            <summary>How the estimate works</summary>
+            <p>Your share of the total points provides the starting estimate. Games where either team reaches 11 also contribute a win rate when the record includes both wins and losses. The model uses these results and the opponents’ ratings to estimate your team’s performance, then accounts for your partner’s rating to estimate yours.</p>
+        </details>
+    </main>
+    <script>
+        document.querySelector('a[href="#method"]').addEventListener('click', () => {
+            document.getElementById('method').open = true;
+        });
+    </script>
+</body>
+</html>

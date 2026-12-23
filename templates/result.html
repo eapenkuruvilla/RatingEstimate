@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Estimated performance rating{% endblock %}
+{% block hero %}
+<h1 class="result-title">My estimated performance rating</h1>
+<p class="rating">{{ estimated_rating }}</p>
+{% endblock %}
+{% block content %}
+<section class="panel">
+    <div class="section-head"><h2>Rating breakdown</h2></div>
+    <dl class="metrics">
+        <div><dt>Average partner rating</dt><dd>{{ average_partner_rating }}</dd></div>
+        <div><dt>Average opponent rating</dt><dd>{{ average_opponent_rating }}</dd></div>
+        <div><dt>Team performance rating</dt><dd>{{ team_performance_rating }}</dd></div>
+    </dl>
+    <div class="actions"><a class="primary" href="{{ url_for('adder_page') }}">Estimate again <span aria-hidden="true">→</span></a></div>
+</section>
+{% endblock %}

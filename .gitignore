@@ -1,0 +1,14 @@
+# Python environments and bytecode
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Local Flask configuration and session keys
+/instance/
+.env
+.env.*
+!.env.example
+.flaskenv
+.ratingestimate-secret
