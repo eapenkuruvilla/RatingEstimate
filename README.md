@@ -25,7 +25,13 @@ Open [the local estimator](http://127.0.0.1:5000/). For a deployment, supply a p
 
 Use any rows in the form. In each row you use, enter all three ratings (0–9.99, up to two decimal places) and both scores (whole numbers from 0–50). At least one game must have a point scored. Choose **Estimate** to calculate the result. **Estimate again** restores the last successful submission from your browser session.
 
-The estimator uses your team’s share of all points scored. When a team reaches at least 11, the game also counts toward the win rate, with ties counting as half a win and half a loss. If the totals include both wins and losses, the estimator combines the points-based and win-based ratings. It then calculates your individual estimate as twice the team performance rating minus the average partner rating.
+## How the estimate works
+
+Each scored row contributes its own matchup. Partial and tied scores count, and reaching 11 carries no separate win bonus. A 0–0 row contributes no evidence.
+
+For a candidate player rating `r`, let `even = opponent1 + opponent2 − partner`, the player rating that would make the teams’ mean ratings equal. The predicted share of scored points is `p = Φ((r − even) / (2 × scale))`, where Φ is the standard normal cumulative distribution function. Each row adds `our_points × log(p) + their_points × log(1 − p)` to the fit. The estimator chooses the rating that maximizes this sum with a Gaussian prior centered on the mean of the scored games’ even-match ratings. This keeps estimates finite for shutouts and gives more weight to observed performance as points accumulate.
+
+The point scale (1.444961934 team-rating units) comes from the previous estimator. The prior standard deviation (1.0 individual-rating unit) is an initial choice. Both are provisional. Calibration requires historical matches, with later games held out to check predictive accuracy. The displayed partner and opponent averages are weighted by points played. The displayed team rating averages the fitted player rating and average partner rating before rounding.
 
 ## Run tests
 

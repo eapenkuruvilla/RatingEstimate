@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from flask import before_render_template
 
-from rating import estimate_rating
+from rating import _fit_player_rating, estimate_rating
 
 with patch.dict(os.environ, FLASK_SECRET_KEY=secrets.token_hex(32)):
     from flask_app import app
@@ -44,7 +44,7 @@ class RatingTests(unittest.TestCase):
     def test_empty_and_scoreless_submissions(self):
         for data in ({}, game(3, ours="0", theirs="0")):
             with self.subTest(data=data):
-                self.assertIn("at least one complete game with points", self.submit(data))
+                self.assertIn("at least one complete row with points", self.submit(data))
         self.assertIn("My estimated performance rating", self.submit(game(3, theirs="0")))
 
     def test_error_page_preserves_edits_and_session_preserves_last_success(self):
@@ -85,3 +85,47 @@ class RatingTests(unittest.TestCase):
     def test_estimator_rejects_mismatched_rows(self):
         with self.assertRaises(ValueError):
             estimate_rating({1: 3.5}, {2: 4}, {1: 4}, {1: 11}, {1: 8})
+
+
+class RatingMathTests(unittest.TestCase):
+    @staticmethod
+    def estimate(scores, opponents=None):
+        partners = dict.fromkeys(range(len(scores)), 4.0)
+        opponents = partners if opponents is None else dict(enumerate(opponents))
+        return estimate_rating(
+            partners, opponents, opponents,
+            dict(enumerate(ours for ours, _ in scores)),
+            dict(enumerate(theirs for _, theirs in scores)),
+        )
+
+    def test_improving_a_loss_to_a_win_increases_the_estimate(self):
+        nine_wins = [(11, 9)] * 9
+        matchups = [(4.0, ours, theirs) for ours, theirs in nine_wins]
+        self.assertGreater(_fit_player_rating(matchups + [(4.0, 13, 11)]),
+                           _fit_player_rating(matchups + [(4.0, 9, 11)]))
+        self.assertGreaterEqual(self.estimate(nine_wins + [(13, 11)])[3],
+                                self.estimate(nine_wins + [(9, 11)])[3])
+
+    def test_balanced_results_recover_the_even_match_rating(self):
+        self.assertEqual(self.estimate([(11, 8), (8, 11)]), (4.0, 4.0, 4.0, 4.0))
+
+    def test_repeated_shutouts_strengthen_the_evidence(self):
+        win = self.estimate([(11, 0)])[3]
+        loss = self.estimate([(0, 11)])[3]
+        self.assertTrue(4 < win < 6)
+        self.assertAlmostEqual(win - 4, 4 - loss)
+        self.assertGreater(self.estimate([(11, 0)] * 5)[3], win)
+        self.assertLess(self.estimate([(0, 11)] * 5)[3], loss)
+
+    def test_mixed_opponents_recover_the_generating_rating(self):
+        # A 4.0 team expects about 44 of 48 points against 2.0 opponents,
+        # and about 12 of 48 against 5.0 opponents at the model's point scale.
+        scores = [(44, 4), (12, 36)] * 5
+        self.assertAlmostEqual(self.estimate(scores, [2, 5] * 5)[3], 4.0, delta=0.1)
+        self.assertGreater(self.estimate([(11, 8)], [4])[3], self.estimate([(11, 8)], [3])[3])
+
+    def test_partial_and_complete_scores_count_points_the_same_way(self):
+        self.assertEqual(self.estimate([(10, 9), (1, 1), (8, 11)]),
+                         self.estimate([(11, 10), (8, 11)]))
+        self.assertEqual(self.estimate([(11, 10), (0, 0)], [4, 8]),
+                         self.estimate([(11, 10)]))

@@ -27,7 +27,7 @@
         {% block content %}{% endblock %}
         <details id="method">
             <summary>How the estimate works</summary>
-            <p>Your share of the total points provides the starting estimate. Games where either team reaches 11 also contribute a win rate when the record includes both wins and losses. The model uses these results and the opponents’ ratings to estimate your team’s performance, then accounts for your partner’s rating to estimate yours.</p>
+            <p>Each game contributes the points scored by both teams, including partial games. The estimator fits one player rating across your games while accounting for your partner and opponents in each matchup. With only a few points, the estimate stays closer to the rating that would make the teams evenly matched. The model’s rating scale and adjustment for small samples are provisional.</p>
         </details>
     </main>
     <script>
