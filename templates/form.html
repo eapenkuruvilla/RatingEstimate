@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block hero %}
 <h1>Pickleball rating<br><em>estimator.</em></h1>
-<p>Estimate your doubles performance from your game scores and the ratings of the players on court.</p>
+<p>For each game, enter your partner’s rating and both opponents’ ratings in the first three fields. Then enter the points scored by each team.</p>
 {% endblock %}
 {% block content %}
 <form method="post" action="{{ url_for('adder_page') }}" class="panel" id="scorecard">
@@ -12,7 +12,7 @@
     {% if errors %}
     <ul class="errors" role="alert">{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
     {% endif %}
-    {% set labels = {'partner_rating':'Partner', 'opponent1_rating':'Opponent 1', 'opponent2_rating':'Opponent 2', 'points_ours':'Our points', 'points_theirs':'Their points'} %}
+    {% set labels = {'partner_rating':'Partner rating', 'opponent1_rating':'Opponent 1 rating', 'opponent2_rating':'Opponent 2 rating', 'points_ours':'Our points', 'points_theirs':'Their points'} %}
     <div class="grid-head game-grid" aria-hidden="true">
         <span>Game</span>{% for name in fields %}<span>{{ labels[name] }}</span>{% endfor %}
     </div>
@@ -25,7 +25,7 @@
             {% for name, field in fields.items() %}
             <label>
                 <span class="field-label">{{ labels[name] }}</span>
-                <input name="game{{ game }}_{{ name }}" value="{{ row[name] }}" type="number" min="0" max="{{ field.maximum }}" step="{{ field.step }}" placeholder="—">
+                <input name="game{{ game }}_{{ name }}" value="{{ row[name] }}" type="number" inputmode="{{ 'numeric' if field.step == 1 else 'decimal' }}" min="0" max="{{ field.maximum }}" step="{{ field.step }}" placeholder="—">
             </label>
             {% endfor %}
         </fieldset>

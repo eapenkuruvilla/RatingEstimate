@@ -23,7 +23,7 @@ Open [the local estimator](http://127.0.0.1:5000/). For a deployment, supply a p
 
 ## Enter games
 
-Use any rows in the form. In each row you use, enter all three ratings (0–9) and both scores (whole numbers from 0–50). At least one game must have a point scored. Choose **Estimate** to calculate the result. **Estimate again** restores the last successful submission from your browser session.
+Use any rows in the form. In each row you use, enter all three ratings (0–9.99, up to two decimal places) and both scores (whole numbers from 0–50). At least one game must have a point scored. Choose **Estimate** to calculate the result. **Estimate again** restores the last successful submission from your browser session.
 
 The estimator uses your team’s share of all points scored. When a team reaches at least 11, the game also counts toward the win rate, with ties counting as half a win and half a loss. If the totals include both wins and losses, the estimator combines the points-based and win-based ratings. It then calculates your individual estimate as twice the team performance rating minus the average partner rating.
 

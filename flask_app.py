@@ -9,15 +9,15 @@ from rating import estimate_rating
 class Field(NamedTuple):
     label: str
     parse: type
-    maximum: int
+    maximum: float
     step: float
 
 
 max_games = 10
 fields = {
-    "partner_rating": Field("partner rating", float, 9, 0.1),
-    "opponent1_rating": Field("first opponent rating", float, 9, 0.1),
-    "opponent2_rating": Field("second opponent rating", float, 9, 0.1),
+    "partner_rating": Field("partner rating", float, 9.99, 0.01),
+    "opponent1_rating": Field("first opponent rating", float, 9.99, 0.01),
+    "opponent2_rating": Field("second opponent rating", float, 9.99, 0.01),
     "points_ours": Field("our points", int, 50, 1),
     "points_theirs": Field("their points", int, 50, 1),
 }
@@ -52,6 +52,9 @@ def adder_page():
                 except ValueError:
                     kind = "a whole number" if field.parse is int else "a number"
                     errors.append(f"Game {i + 1}: enter {kind} from 0 to {field.maximum} for {field.label}.")
+                    continue
+                if field.parse is float and round(value, 2) != value:
+                    errors.append(f"Game {i + 1}: use at most two decimal places for {field.label}.")
                     continue
                 parsed[name][i] = value
 
