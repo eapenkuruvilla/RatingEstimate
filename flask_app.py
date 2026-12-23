@@ -27,6 +27,14 @@ app.secret_key = os.environ.get("FLASK_SECRET_KEY")
 if not app.secret_key:
     raise RuntimeError("Set FLASK_SECRET_KEY to a persistent random secret before starting the app.")
 
+# Harden the session cookie. Secure keeps it off plain HTTP (localhost counts as a
+# secure context, so the dev server still works); SameSite=Lax blocks it from
+# cross-site POSTs. Set SESSION_COOKIE_SECURE=0 only to serve over LAN HTTP.
+app.config.update(
+    SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE", "1") != "0",
+    SESSION_COOKIE_SAMESITE="Lax",
+)
+
 
 @app.route("/", methods=["GET", "POST"])
 def adder_page():

@@ -21,6 +21,8 @@ python -m flask --app flask_app run
 
 Open [the local estimator](http://127.0.0.1:5000/). For a deployment, supply a persistent random `FLASK_SECRET_KEY` through the environment and share it across workers. Changing the key invalidates previously saved sessions.
 
+The session cookie is marked `Secure` and `SameSite=Lax` by default. Because `127.0.0.1` and `localhost` count as secure contexts, the development server works as is. Set `SESSION_COOKIE_SECURE=0` only if you serve the app over plain HTTP on a LAN address.
+
 ## Enter games
 
 Use any rows in the form. In each row you use, enter all three ratings (0–9.99, up to two decimal places) and both scores (whole numbers from 0–50). At least one game must have a point scored. Choose **Estimate** to calculate the result. **Estimate again** restores the last successful submission from your browser session.
