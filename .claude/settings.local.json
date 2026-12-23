@@ -8,7 +8,17 @@
       "Bash(python3 -m pip install --quiet Flask SciPy)",
       "Bash(echo \"=== exit $? ===\")",
       "Bash(FLASK_SECRET_KEY=x python3 -m unittest -v)",
-      "Bash(FLASK_SECRET_KEY=x python3 *)"
+      "Bash(FLASK_SECRET_KEY=x python3 *)",
+      "Bash(python3 -c \"import scipy; print\\(scipy.__version__\\)\")",
+      "Bash(echo \"exit=$?\")",
+      "Bash(python3 -m pip install --quiet SciPy)",
+      "Bash(python3 -c \"import scipy; print\\('now', scipy.__version__\\)\")",
+      "WebFetch(domain:www.reddit.com)",
+      "WebFetch(domain:old.reddit.com)",
+      "Bash(curl -s -L --max-time 30 -A \"Mozilla/5.0 \\(X11; Linux x86_64\\) research\" \"https://www.reddit.com/r/Pickleball/comments/1nuz0ij/dupr_forecast_and_projected_winning_percentages/.json\" -o /tmp/claude-1000/-ratingestimate/8a3c9296-da47-464e-b8bb-106b5ae9c4da/scratchpad/reddit.json)",
+      "Bash(grep -oiE \".{0,40}DUPR.{0,40}\" reddit.json)",
+      "WebSearch",
+      "Bash(python3 *)"
     ]
   }
 }
