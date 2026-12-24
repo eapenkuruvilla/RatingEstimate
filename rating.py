@@ -6,9 +6,9 @@ from scipy.special import log_ndtr
 
 # Both parameters are provisional pending validation on historical games.
 # POINT_RATING_SCALE is reverse-engineered by fitting p = Phi(diff / scale) to
-# DUPR's published forecast of projected scores vs. rating difference, weighting
+# a published rating forecast of projected scores vs. rating difference, weighting
 # matchups within one rating point of even and dropping its censored blowout rows:
-# https://www.reddit.com/r/Pickleball/comments/1nuz0ij/dupr_forecast_and_projected_winning_percentages/
+# https://www.reddit.com/r/Pickleball/comments/1nuz0ij/
 POINT_RATING_SCALE = 0.87  # Team rating difference per point-share z-score
 PLAYER_PRIOR_SD = 1.0      # Individual rating units
 

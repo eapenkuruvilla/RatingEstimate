@@ -33,7 +33,23 @@ Each scored row contributes its own matchup. Partial and tied scores count, and 
 
 For a candidate player rating `r`, let `even = opponent1 + opponent2 − partner`, the player rating that would make the teams’ mean ratings equal. The predicted share of scored points is `p = Φ((r − even) / (2 × scale))`, where Φ is the standard normal cumulative distribution function. Each row adds `our_points × log(p) + their_points × log(1 − p)` to the fit. The estimator chooses the rating that maximizes this sum with a Gaussian prior centered on the mean of the scored games’ even-match ratings. This keeps estimates finite for shutouts and gives more weight to observed performance as points accumulate.
 
-The point scale (0.87 team-rating units) is reverse-engineered by fitting the model's point-share curve to [DUPR's published forecast of projected scores versus rating difference](https://www.reddit.com/r/Pickleball/comments/1nuz0ij/dupr_forecast_and_projected_winning_percentages/), weighting matchups within one rating point of even and discarding its censored blowout rows. The prior standard deviation (1.0 individual-rating unit) is an initial choice. Both are provisional. Calibration against actual match results, as opposed to DUPR's forecast, with later games held out to check predictive accuracy, is still pending. The displayed partner and opponent averages are weighted by points played. The displayed team rating averages the fitted player rating and average partner rating before rounding.
+The point scale (0.87 team-rating units) is reverse-engineered by fitting the model's point-share curve to [a published rating forecast of projected scores versus rating difference](https://www.reddit.com/r/Pickleball/comments/1nuz0ij/), weighting matchups within one rating point of even and discarding its censored blowout rows. The prior standard deviation (1.0 individual-rating unit) is an initial choice. Both are provisional. Calibration against actual match results, as opposed to the rating forecast, with later games held out to check predictive accuracy, is still pending. The displayed partner and opponent averages are weighted by points played. The displayed team rating averages the fitted player rating and average partner rating before rounding.
+
+## Calibration and validation
+
+Three standalone scripts document how the point scale was chosen and check that the model behaves as intended. None are needed to run the app.
+
+- `calibrate_scale.py` reproduces the point scale. It recovers each rating-forecast row's point share, inverts the normal CDF to a z-score, and fits a single scale, arriving at `0.87`. It uses only the standard library, so it runs without the app's dependencies.
+- `montecarlo.py` checks that the estimator recovers the rating it was given. It generates games from the model, feeds the scores back through the estimator, and reports bias and spread: the bias stays within Monte Carlo error of zero, and the spread shrinks as games accumulate.
+- `forward_sim.py` checks the other direction. For a given rating difference it simulates games and confirms the average point share and win rate match the model's prediction, with the rating forecast shown alongside for reference.
+
+Run any of them from the project directory. The simulations import the estimator, so run them with the virtual environment active.
+
+```sh
+python calibrate_scale.py
+python montecarlo.py
+python forward_sim.py
+```
 
 ## Run tests
 

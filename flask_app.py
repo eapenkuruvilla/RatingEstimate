@@ -1,7 +1,7 @@
 import os
 from typing import NamedTuple
 
-from flask import Flask, render_template, request, session
+from flask import Flask, Response, render_template, request, send_from_directory, session, url_for
 
 from rating import estimate_rating
 
@@ -85,3 +85,30 @@ def adder_page():
                 )
 
     return render_template("form.html", rows=rows, fields=fields, errors=errors)
+
+
+@app.route("/robots.txt")
+def robots_txt():
+    sitemap = url_for("sitemap_xml", _external=True)
+    body = f"User-agent: *\nAllow: /\nSitemap: {sitemap}\n"
+    return Response(body, mimetype="text/plain")
+
+
+@app.route("/sitemap.xml")
+def sitemap_xml():
+    home = url_for("adder_page", _external=True)
+    body = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        f"  <url><loc>{home}</loc></url>\n"
+        "</urlset>\n"
+    )
+    return Response(body, mimetype="application/xml")
+
+
+@app.route("/og-image.webp")
+def og_image():
+    # Serve the social share image with an explicit image/webp type. The static
+    # handler labels .webp as application/octet-stream, which some link-preview
+    # scrapers reject, so the Open Graph tags point here instead.
+    return send_from_directory(app.static_folder, "court.webp", mimetype="image/webp")

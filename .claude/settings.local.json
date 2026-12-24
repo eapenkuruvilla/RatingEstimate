@@ -18,7 +18,13 @@
       "Bash(curl -s -L --max-time 30 -A \"Mozilla/5.0 \\(X11; Linux x86_64\\) research\" \"https://www.reddit.com/r/Pickleball/comments/1nuz0ij/dupr_forecast_and_projected_winning_percentages/.json\" -o /tmp/claude-1000/-ratingestimate/8a3c9296-da47-464e-b8bb-106b5ae9c4da/scratchpad/reddit.json)",
       "Bash(grep -oiE \".{0,40}DUPR.{0,40}\" reddit.json)",
       "WebSearch",
-      "Bash(python3 *)"
+      "Bash(python3 *)",
+      "Bash(curl -s -o home.html -w \"HTTP %{http_code}  scheme-redirects:%{num_redirects}\\\\n\" -L --max-time 25 https://ratingestimate.pythonanywhere.com/)",
+      "Bash(curl -s -o /dev/null -w \"HTTP %{http_code}\\\\n\" -L --max-time 25 https://ratingestimate.pythonanywhere.com/robots.txt)",
+      "Bash(curl -s -o /dev/null -w \"HTTP %{http_code}\\\\n\" -L --max-time 25 https://ratingestimate.pythonanywhere.com/sitemap.xml)",
+      "Bash(curl -s --max-time 25 https://ratingestimate.pythonanywhere.com/ -o live.html)",
+      "Bash(awk 'BEGIN{p=0} /<head>/{p=1} {if\\(p\\)print} /<\\\\/head>/{p=0; exit}' live.html)",
+      "Bash(curl -s -o /dev/null -w \"HTTP %{http_code}  type=%{content_type}  bytes=%{size_download}\\\\n\" --max-time 25 https://ratingestimate.pythonanywhere.com/static/court.webp)"
     ]
   }
 }
