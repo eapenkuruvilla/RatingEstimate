@@ -51,7 +51,7 @@ def play(p):
 
 
 # (delta, forecast projected loser score, forecast chance of winning) -- one row per loser level
-TABLE = [(1.005, 0, 1.0000), (0.965, 1.5, 1.0000), (0.784, 2.5, 0.9997),
+FORECAST_ROWS = [(1.005, 0, 1.0000), (0.965, 1.5, 1.0000), (0.784, 2.5, 0.9997),
          (0.647, 3.5, 0.9963), (0.444, 5.5, 0.9515), (0.291, 6.5, 0.8974),
          (0.248, 7.5, 0.8227), (0.177, 8.5, 0.7338), (0.106, 9.5, 0.6389),
          (0.020, 10.5, 0.5447), (0.0, 11, 0.5000)]
@@ -61,7 +61,7 @@ def main():
     print(f"Simulating {GAMES} games/delta at p=Phi(delta/{S}), played to 11 (win by 2)\n")
     print(f"{'delta':>6} {'pred p':>6} | {'pred loser':>10} {'sim loser':>9} {'fcst':>5} "
           f"| {'sim share':>9} | {'pred win%':>9} {'sim win%':>8} {'fcst%':>6}")
-    for d, fcst_loser, fcst_win in TABLE:
+    for d, fcst_loser, fcst_win in FORECAST_ROWS:
         p = Phi(d / S)
         pred_loser = 11 * (1 - p) / p
         pred_win = win_prob_race(p)

@@ -54,12 +54,12 @@ def trial(r_true, n_games, play):
 
 
 def run(r_true, n_games, trials, play, label):
-    est = [trial(r_true, n_games, play) for _ in range(trials)]
-    bias = mean(est) - r_true
-    sd = pstdev(est)
-    rmse = math.sqrt(sum((e - r_true) ** 2 for e in est) / len(est))
-    within = sum(abs(e - r_true) <= 0.25 for e in est) / len(est)
-    print(f"{label:>8} R={r_true:>3} games={n_games:>2} | mean={mean(est):6.3f} "
+    estimates = [trial(r_true, n_games, play) for _ in range(trials)]
+    bias = mean(estimates) - r_true
+    sd = pstdev(estimates)
+    rmse = math.sqrt(sum((e - r_true) ** 2 for e in estimates) / len(estimates))
+    within = sum(abs(e - r_true) <= 0.25 for e in estimates) / len(estimates)
+    print(f"{label:>8} R={r_true:>3} games={n_games:>2} | mean={mean(estimates):6.3f} "
           f"bias={bias:+.3f} sd={sd:.3f} rmse={rmse:.3f} within0.25={within:5.1%}")
 
 

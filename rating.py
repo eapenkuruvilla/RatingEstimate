@@ -37,15 +37,15 @@ def _fit_player_rating(matchups):
     return brentq(slope, prior_center + min(step, 0) - 1, prior_center + max(step, 0) + 1)
 
 
-def estimate_rating(partner_rating, opponent1_rating, opponent2_rating, points_ours, points_theirs):
-    game_ids = partner_rating.keys()
-    if any(column.keys() != game_ids for column in (opponent1_rating, opponent2_rating, points_ours, points_theirs)):
+def estimate_rating(partner_ratings, opponent1_ratings, opponent2_ratings, points_ours, points_theirs):
+    game_ids = partner_ratings.keys()
+    if any(column.keys() != game_ids for column in (opponent1_ratings, opponent2_ratings, points_ours, points_theirs)):
         raise ValueError("Every game needs three ratings and both scores.")
 
     matchups = []
     total_points = 0
-    weighted_partners = 0.0
-    weighted_opponents = 0.0
+    weighted_partner_sum = 0.0
+    weighted_opponent_sum = 0.0
 
     for game in game_ids:
         ours, theirs = points_ours[game], points_theirs[game]
@@ -54,20 +54,20 @@ def estimate_rating(partner_rating, opponent1_rating, opponent2_rating, points_o
         points = ours + theirs
         if points == 0:
             continue
-        partner = partner_rating[game]
-        opponents = (opponent1_rating[game] + opponent2_rating[game]) / 2
-        even_rating = 2 * opponents - partner
+        partner = partner_ratings[game]
+        opponent_mean = (opponent1_ratings[game] + opponent2_ratings[game]) / 2
+        even_rating = 2 * opponent_mean - partner
         matchups.append((even_rating, ours, theirs))
 
         total_points += points
-        weighted_partners += points * partner
-        weighted_opponents += points * opponents
+        weighted_partner_sum += points * partner
+        weighted_opponent_sum += points * opponent_mean
 
     if not total_points:
         raise ValueError("Enter at least one complete row with points scored.")
 
     player = _fit_player_rating(matchups)
-    average_partner = weighted_partners / total_points
-    average_opponent = weighted_opponents / total_points
+    average_partner = weighted_partner_sum / total_points
+    average_opponent = weighted_opponent_sum / total_points
     team = (player + average_partner) / 2
     return tuple(round(value, 1) for value in (average_partner, average_opponent, team, player))

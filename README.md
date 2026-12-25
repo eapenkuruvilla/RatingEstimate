@@ -49,6 +49,24 @@ Each row then adds `our_points × log(p) + their_points × log(1 − p)` to the 
 
 The point scale (0.87 team-rating units) is reverse-engineered by fitting the model's point-share curve to [a published rating forecast of projected scores versus rating difference](https://www.reddit.com/r/Pickleball/comments/1nuz0ij/), weighting matchups within one rating point of even and discarding its censored blowout rows. The prior standard deviation (1.0 individual-rating unit) is an initial choice. Both are provisional. Calibration against actual match results, as opposed to the rating forecast, with later games held out to check predictive accuracy, is still pending. The displayed partner and opponent averages are weighted by points played. The displayed team rating averages the fitted player rating and average partner rating before rounding.
 
+## An equivalent view: inverse-variance weighting
+
+The joint fit has a second reading that some find more intuitive. Solving a *single* game for the rating that exactly matches its score gives a per-game estimate:
+
+```
+r_game = even + 2 × scale × Φ⁻¹(our_points / (our_points + their_points))
+```
+
+Combining those per-game estimates into one number is a weighted average — **inverse-variance (precision) weighting**, where each game’s weight is its information: how sharply its score pins the rating, which grows with the points played and how lopsided the matchup was. The Gaussian prior joins as one extra pseudo-game, fixed at the mean even-match rating:
+
+```
+rating = ( Σ w_i · r_i  +  w_prior · center ) / ( Σ w_i  +  w_prior )
+```
+
+This reproduces the joint fit — exactly when each game’s likelihood is quadratic, and to a close approximation otherwise — so “more points mean more say” is a consequence of the model, not a separate rule.
+
+The estimator still maximizes the summed log-likelihood directly, for two reasons: that form is exact where the quadratic approximation is not, and it handles **shutouts**. An 11–0 game has an infinite per-game estimate (`Φ⁻¹(1)`), which the weighted average cannot use but the joint fit folds in without trouble.
+
 ## Calibration and validation
 
 Three standalone scripts document how the point scale was chosen and check that the model behaves as intended. None are needed to run the app.

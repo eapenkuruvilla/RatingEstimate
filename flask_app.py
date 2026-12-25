@@ -62,11 +62,11 @@ def _recent_count(existing, ip, now):
     """How many stored messages from this IP fall inside the rate-limit window."""
     count = 0
     for record in existing.split(RECORD_SEP):
-        header = record.split("\n\n", 1)[0].splitlines()
-        if not header or f"ip: {ip}" not in header:
+        header_lines = record.split("\n\n", 1)[0].splitlines()
+        if not header_lines or f"ip: {ip}" not in header_lines:
             continue
         try:
-            when = datetime.strptime(header[0], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+            when = datetime.strptime(header_lines[0], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
         except ValueError:
             continue
         if (now - when).total_seconds() <= RATE_WINDOW:
@@ -141,7 +141,13 @@ def adder_page():
 
         if not errors:
             try:
-                partner, opponents, team, estimate = estimate_rating(**parsed)
+                partner, opponent, team, estimate = estimate_rating(
+                    partner_ratings=parsed["partner_rating"],
+                    opponent1_ratings=parsed["opponent1_rating"],
+                    opponent2_ratings=parsed["opponent2_rating"],
+                    points_ours=parsed["points_ours"],
+                    points_theirs=parsed["points_theirs"],
+                )
             except ValueError as error:
                 errors.append(str(error))
             else:
@@ -152,7 +158,7 @@ def adder_page():
                 return render_template(
                     "result.html",
                     average_partner_rating=partner,
-                    average_opponent_rating=opponents,
+                    average_opponent_rating=opponent,
                     team_performance_rating=team,
                     estimated_rating=estimate,
                 )

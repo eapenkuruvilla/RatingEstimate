@@ -4,11 +4,13 @@ import shutil
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from statistics import NormalDist
 from threading import Barrier
 from unittest.mock import patch
 
 from flask import before_render_template
 
+import rating
 from rating import _fit_player_rating, estimate_rating
 
 with patch.dict(os.environ, FLASK_SECRET_KEY=secrets.token_hex(32)):
@@ -120,11 +122,33 @@ class RatingMathTests(unittest.TestCase):
         self.assertGreater(self.estimate([(11, 0)] * 5)[3], win)
         self.assertLess(self.estimate([(0, 11)] * 5)[3], loss)
 
+    def test_shutout_win_against_weaker_opponents_can_lower_the_estimate(self):
+        # A second 11-0 win is pure upward evidence, yet it can LOWER the estimate:
+        # the prior center is the (point-unweighted) mean of the games' even-match
+        # ratings, so a win against weaker opponents drags that center down and the
+        # pull can outweigh the new points. This pins the current behavior -- giving
+        # the prior a fixed center would flip the first assertion.
+        one = _fit_player_rating([(4.0, 11, 0)])
+        weaker = _fit_player_rating([(4.0, 11, 0), (2.0, 11, 0)])  # 2nd win vs 3.0 opp (even 2.0)
+        same = _fit_player_rating([(4.0, 11, 0), (4.0, 11, 0)])    # 2nd win vs the same 4.0 lineup
+        self.assertLess(weaker, one)     # easy win pulls the estimate down via the prior center
+        self.assertGreater(same, one)    # same lineup -> center fixed -> more evidence raises it
+
     def test_mixed_opponents_recover_the_generating_rating(self):
-        # A 4.0 team expects about 44 of 48 points against 2.0 opponents,
-        # and about 12 of 48 against 5.0 opponents at the model's point scale.
-        scores = [(44, 4), (12, 36)] * 5
-        self.assertAlmostEqual(self.estimate(scores, [2, 5] * 5)[3], 4.0, delta=0.1)
+        # True player 4.0 with a 4.0 partner, opponents symmetric around 4.0 (3.0
+        # and 5.0) so each game's even-match rating (2*opp - partner) averages to
+        # 4.0 -- the prior center then equals the generating rating, so a correct
+        # recovery is 4.0. Scores are the model's expected points at the CURRENT
+        # scale, so the fixture can't go stale if the scale is recalibrated.
+        scale = rating.POINT_RATING_SCALE
+        phi = NormalDist().cdf
+        matchups = []
+        for opponent in (3.0, 5.0):
+            even = 2 * opponent - 4.0
+            ours = round(48 * phi((4.0 - even) / (2 * scale)))
+            matchups.append((even, ours, 48 - ours))
+        self.assertAlmostEqual(_fit_player_rating(matchups * 5), 4.0, delta=0.05)
+        # higher-rated opponents imply a higher rating for the same score
         self.assertGreater(self.estimate([(11, 8)], [4])[3], self.estimate([(11, 8)], [3])[3])
 
     def test_partial_and_complete_scores_count_points_the_same_way(self):

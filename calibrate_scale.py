@@ -31,7 +31,7 @@ WIN_SCORE = 11             # games are played to 11 (win by 2)
 # Rating forecast: (rating difference, projected loser score).
 # The point share and win chance columns are derived below, so we don't store
 # them -- we recompute and check against the published values instead.
-FORECAST = [
+FORECAST_ROWS = [
     (1.803, 0), (1.169, 0), (1.007, 0), (1.005, 0),
     (0.965, 1.5), (0.957, 1.5),
     (0.784, 2.5), (0.739, 2.5), (0.733, 2.5),
@@ -81,7 +81,7 @@ def in_window(diff, limit=1.0):
 def usable_rows():
     """Rows that yield a finite z: inside the window and with 0 < p < 1."""
     rows = []
-    for diff, loser in FORECAST:
+    for diff, loser in FORECAST_ROWS:
         p = point_share(loser)
         if diff > 0 and in_window(diff) and 0 < p < 1:
             rows.append((diff, p, Phi_inv(p)))   # (diff, point share, z-score)
@@ -151,7 +151,7 @@ def main():
 
     print("\nValidation: does point share drive the forecast's win chance (race to 11)?")
     print(f"{'share p':>8} {'race-to-11 win%':>16}")
-    for p in sorted({point_share(l) for _, l in FORECAST if 0 < point_share(l) < 1}):
+    for p in sorted({point_share(l) for _, l in FORECAST_ROWS if 0 < point_share(l) < 1}):
         print(f"{p:>8.4f} {win_probability(p) * 100:>15.2f}%")
 
 
