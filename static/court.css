@@ -103,3 +103,13 @@ summary { padding: 18px 0; font-weight: 600; }
 @media (max-width: 374px) {
     .game-row { grid-template-columns: repeat(3, minmax(0, 5rem)); }
 }
+.contact-fields { display: grid; gap: 18px; padding: 24px 32px; }
+.contact-fields label { display: grid; gap: 6px; }
+.contact-fields .field-label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; font-size: 14px; font-weight: 600; color: var(--ink); }
+.contact-fields .opt { font-weight: 400; color: var(--muted); }
+.contact-fields input, .contact-fields textarea { width: 100%; max-width: 560px; height: auto; min-height: 44px; padding: 10px 12px; border: 1px solid #bbc8bf; border-radius: 6px; background: #fff; color: var(--ink); }
+.contact-fields textarea { min-height: 150px; resize: vertical; line-height: 1.5; }
+.hp { position: absolute !important; left: -9999px !important; width: 1px; height: 1px; overflow: hidden; }
+@media (max-width: 700px) {
+    .contact-fields { padding: 18px 16px; }
+}

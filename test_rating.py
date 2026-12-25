@@ -1,5 +1,7 @@
 import os
 import secrets
+import shutil
+import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
@@ -10,6 +12,7 @@ from flask import before_render_template
 from rating import _fit_player_rating, estimate_rating
 
 with patch.dict(os.environ, FLASK_SECRET_KEY=secrets.token_hex(32)):
+    import flask_app
     from flask_app import app
 
 
@@ -129,3 +132,86 @@ class RatingMathTests(unittest.TestCase):
                          self.estimate([(11, 10), (8, 11)]))
         self.assertEqual(self.estimate([(11, 10), (0, 0)], [4, 8]),
                          self.estimate([(11, 10)]))
+
+
+class ContactTests(unittest.TestCase):
+    def setUp(self):
+        self.client = app.test_client()
+        self._tmp = tempfile.mkdtemp()
+        self._saved = (flask_app.MESSAGES_PATH, flask_app.MIN_FILL_SECONDS)
+        flask_app.MESSAGES_PATH = os.path.join(self._tmp, "messages.txt")
+
+    def tearDown(self):
+        flask_app.MESSAGES_PATH, flask_app.MIN_FILL_SECONDS = self._saved
+        shutil.rmtree(self._tmp, ignore_errors=True)
+
+    def token(self):
+        return flask_app.contact_signer.dumps("contact")
+
+    def send(self, **fields):
+        data = {"t": self.token(), "website": "", "name": "", "email": "", "message": "Nice tool"}
+        data.update(fields)
+        return self.client.post("/contact", data=data).get_data(as_text=True)
+
+    def stored(self):
+        try:
+            with open(flask_app.MESSAGES_PATH, encoding="utf-8") as handle:
+                return handle.read()
+        except FileNotFoundError:
+            return ""
+
+    def test_form_renders_with_honeypot(self):
+        page = self.client.get("/contact").get_data(as_text=True)
+        self.assertIn('name="message"', page)
+        self.assertIn('name="website"', page)
+
+    def test_valid_message_is_stored(self):
+        flask_app.MIN_FILL_SECONDS = 0
+        page = self.send(message="Love it", name="Pat", email="pat@example.com")
+        self.assertIn("got it", page.lower())
+        saved = self.stored()
+        self.assertIn("Love it", saved)
+        self.assertIn("pat@example.com", saved)
+
+    def test_honeypot_submission_is_dropped(self):
+        flask_app.MIN_FILL_SECONDS = 0
+        self.send(message="buy now", website="http://spam.example")
+        self.assertEqual(self.stored(), "")
+
+    def test_too_fast_submission_is_dropped(self):
+        # default MIN_FILL_SECONDS (3) with an immediate post looks like a bot
+        self.send(message="instant bot")
+        self.assertEqual(self.stored(), "")
+
+    def test_empty_message_reports_error(self):
+        flask_app.MIN_FILL_SECONDS = 0
+        page = self.send(message="   ")
+        self.assertIn("enter a message", page.lower())
+        self.assertEqual(self.stored(), "")
+
+    def test_bad_token_reports_error(self):
+        flask_app.MIN_FILL_SECONDS = 0
+        page = self.client.post(
+            "/contact", data={"t": "forged", "website": "", "message": "hi"}
+        ).get_data(as_text=True)
+        self.assertIn("reload", page.lower())
+        self.assertEqual(self.stored(), "")
+
+    def test_rate_limit_blocks_excess(self):
+        flask_app.MIN_FILL_SECONDS = 0
+        for _ in range(flask_app.RATE_LIMIT):
+            self.send(message="hello")
+        page = self.send(message="one too many")
+        self.assertIn("try again later", page.lower())
+
+    def test_oldest_message_is_trimmed_when_over_cap(self):
+        flask_app.MIN_FILL_SECONDS = 0
+        saved_cap, saved_rate = flask_app.MAX_FILE_BYTES, flask_app.RATE_LIMIT
+        flask_app.MAX_FILE_BYTES, flask_app.RATE_LIMIT = 400, 10_000
+        try:
+            self.send(message="OLDEST-UNIQUE-MARKER")
+            for _ in range(6):
+                self.send(message="filler message that pushes the file past the small cap")
+            self.assertNotIn("OLDEST-UNIQUE-MARKER", self.stored())
+        finally:
+            flask_app.MAX_FILE_BYTES, flask_app.RATE_LIMIT = saved_cap, saved_rate

@@ -1,7 +1,11 @@
+import fcntl
 import os
+import re
+from datetime import datetime, timezone
 from typing import NamedTuple
 
 from flask import Flask, Response, render_template, request, send_from_directory, session, url_for
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
 from rating import estimate_rating
 
@@ -34,6 +38,75 @@ app.config.update(
     SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE", "1") != "0",
     SESSION_COOKIE_SAMESITE="Lax",
 )
+
+# --- Contact form: messages are stored server-side (read them with the host's
+# file tools), with lightweight spam defenses and no outbound email. ---
+contact_signer = URLSafeTimedSerializer(app.secret_key, salt="contact-form")
+
+MESSAGES_PATH = os.path.join(app.instance_path, "messages.txt")
+MAX_FILE_BYTES = 1_000_000     # past this, the oldest messages are trimmed away
+MAX_MESSAGE_CHARS = 2000
+MIN_FILL_SECONDS = 3           # a form returned faster than this is a bot
+MAX_FORM_AGE = 7200            # a form token older than 2 hours is rejected
+RATE_LIMIT = 5                 # stored messages allowed per IP ...
+RATE_WINDOW = 3600             # ... within this many seconds
+RECORD_SEP = "\n" + "=" * 72 + "\n"
+
+
+def _client_ip():
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    return forwarded.split(",")[0].strip() or request.remote_addr or "unknown"
+
+
+def _recent_count(existing, ip, now):
+    """How many stored messages from this IP fall inside the rate-limit window."""
+    count = 0
+    for record in existing.split(RECORD_SEP):
+        header = record.split("\n\n", 1)[0].splitlines()
+        if not header or f"ip: {ip}" not in header:
+            continue
+        try:
+            when = datetime.strptime(header[0], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        except ValueError:
+            continue
+        if (now - when).total_seconds() <= RATE_WINDOW:
+            count += 1
+    return count
+
+
+def _store_message(name, email, message, ip, user_agent):
+    """Append a message under a file lock, rate-limited per IP and size-capped by
+    trimming the oldest records. Returns False if the IP is over the rate limit."""
+    now = datetime.now(timezone.utc)
+    body = message.replace("\x00", "").replace("=" * 72, "=" * 10)  # don't let a body forge the record separator
+    record = (
+        f"{now.strftime('%Y-%m-%dT%H:%M:%SZ')}\n"
+        f"name: {name or '(none)'}\n"
+        f"email: {email or '(none)'}\n"
+        f"ip: {ip}\n"
+        f"ua: {user_agent[:200]}\n"
+        f"\n{body}"
+    )
+    os.makedirs(os.path.dirname(MESSAGES_PATH), exist_ok=True)
+    with open(MESSAGES_PATH, "a+", encoding="utf-8") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        try:
+            handle.seek(0)
+            existing = handle.read()
+            if _recent_count(existing, ip, now) >= RATE_LIMIT:
+                return False
+            records = existing.split(RECORD_SEP) if existing else []
+            records.append(record)
+            content = RECORD_SEP.join(records)
+            while len(content.encode("utf-8")) > MAX_FILE_BYTES and len(records) > 1:
+                records.pop(0)                       # auto-trim the oldest
+                content = RECORD_SEP.join(records)
+            handle.seek(0)
+            handle.truncate()
+            handle.write(content)
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
+    return True
 
 
 @app.route("/", methods=["GET", "POST"])
@@ -97,10 +170,12 @@ def robots_txt():
 @app.route("/sitemap.xml")
 def sitemap_xml():
     home = url_for("adder_page", _external=True)
+    contact = url_for("contact", _external=True)
     body = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         f"  <url><loc>{home}</loc></url>\n"
+        f"  <url><loc>{contact}</loc></url>\n"
         "</urlset>\n"
     )
     return Response(body, mimetype="application/xml")
@@ -112,3 +187,52 @@ def og_image():
     # handler labels .webp as application/octet-stream, which some link-preview
     # scrapers reject, so the Open Graph tags point here instead.
     return send_from_directory(app.static_folder, "court.webp", mimetype="image/webp")
+
+
+@app.route("/contact", methods=["GET", "POST"])
+def contact():
+    token = contact_signer.dumps("contact")
+    if request.method == "GET":
+        empty = {"name": "", "email": "", "message": ""}
+        return render_template("contact.html", token=token, values=empty, errors=[])
+
+    values = {key: request.form.get(key, "").strip() for key in ("name", "email", "message")}
+
+    # Honeypot: a hidden field only a bot fills -> look successful, store nothing.
+    if request.form.get("website", "").strip():
+        return render_template("contact.html", sent=True)
+
+    # Signed time-trap: the token proves when the form was served, and can't be forged.
+    try:
+        _, issued = contact_signer.loads(request.form.get("t", ""), max_age=MAX_FORM_AGE, return_timestamp=True)
+    except SignatureExpired:
+        return render_template("contact.html", token=token, values=values,
+                               errors=["This form expired. Please send your message again."])
+    except BadSignature:
+        return render_template("contact.html", token=token, values=values,
+                               errors=["Could not verify the form. Please reload the page and try again."])
+    if (datetime.now(timezone.utc) - issued).total_seconds() < MIN_FILL_SECONDS:
+        return render_template("contact.html", sent=True)   # implausibly fast -> bot
+
+    errors = []
+    if not values["message"]:
+        errors.append("Please enter a message.")
+    elif len(values["message"]) > MAX_MESSAGE_CHARS:
+        errors.append(f"Message is too long (limit {MAX_MESSAGE_CHARS} characters).")
+    if len(values["name"]) > 100:
+        errors.append("Name is too long (limit 100 characters).")
+    if values["email"] and (len(values["email"]) > 200
+                            or not re.match(r"[^@\s]+@[^@\s]+\.[^@\s]+$", values["email"])):
+        errors.append("Please enter a valid email address, or leave it blank.")
+    if errors:
+        return render_template("contact.html", token=token, values=values, errors=errors)
+
+    # Link-stuffing is a strong spam signal -> look successful, store nothing.
+    if len(re.findall(r"https?://|www\.", values["message"], re.I)) >= 3:
+        return render_template("contact.html", sent=True)
+
+    if not _store_message(values["name"], values["email"], values["message"],
+                          _client_ip(), request.headers.get("User-Agent", "")):
+        return render_template("contact.html", token=token, values=values,
+                               errors=["You've sent several messages recently. Please try again later."])
+    return render_template("contact.html", sent=True)

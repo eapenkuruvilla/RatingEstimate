@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Contact & feedback{% endblock %}
+{% block hero %}
+<h1>Contact &amp; <em>feedback.</em></h1>
+<p>Questions, bugs, or ideas about the estimator? Send a note and I’ll read it.</p>
+{% endblock %}
+{% block content %}
+{% if sent %}
+<section class="panel">
+    <div class="section-head"><div><h2>Thanks — got it.</h2><p>Your message was received. If you left an email, I may reply.</p></div></div>
+    <div class="actions"><a class="primary" href="{{ url_for('adder_page') }}">Back to the estimator <span aria-hidden="true">→</span></a></div>
+</section>
+{% else %}
+<form method="post" action="{{ url_for('contact') }}" class="panel">
+    <div class="section-head"><div><h2>Send a message</h2><p>Your name and email are optional. Add an email if you’d like a reply.</p></div></div>
+    {% if errors %}
+    <ul class="errors" role="alert">{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
+    {% endif %}
+    <div class="contact-fields">
+        <label>
+            <span class="field-label">Your name <span class="opt">(optional)</span></span>
+            <input name="name" value="{{ values.name }}" maxlength="100" autocomplete="name">
+        </label>
+        <label>
+            <span class="field-label">Your email <span class="opt">(optional)</span></span>
+            <input name="email" type="email" value="{{ values.email }}" maxlength="200" autocomplete="email">
+        </label>
+        <label>
+            <span class="field-label">Message</span>
+            <textarea name="message" rows="6" maxlength="2000" required>{{ values.message }}</textarea>
+        </label>
+        <div class="hp" aria-hidden="true">
+            <label>Website<input name="website" tabindex="-1" autocomplete="off"></label>
+        </div>
+        <input type="hidden" name="t" value="{{ token }}">
+    </div>
+    <div class="actions"><button class="primary" type="submit">Send <span aria-hidden="true">→</span></button></div>
+</form>
+{% endif %}
+{% endblock %}
