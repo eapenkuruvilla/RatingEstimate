@@ -26,6 +26,12 @@ fields = {
     "points_theirs": Field("their points", int, 50, 1),
 }
 
+# Optional rating-update inputs. Shown only when the player fills both.
+update_fields = {
+    "old_rating": Field("old rating", float, 9.99, 0.01),
+    "half_life": Field("half-life", float, 9.99, 0.01),
+}
+
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY")
 if not app.secret_key:
@@ -116,7 +122,9 @@ def adder_page():
         {name: source.get(f"game{i}_{name}", "") for name in fields}
         for i in range(max_games)
     ]
+    update = {name: source.get(name, "") for name in update_fields}
     errors = []
+    invalid = []
     if request.method == "POST":
         parsed = {name: {} for name in fields}
         for i, row in enumerate(rows):
@@ -125,6 +133,7 @@ def adder_page():
             for name, field in fields.items():
                 if not row[name].strip():
                     errors.append(f"Game {i + 1} is missing {field.label}.")
+                    invalid.append(f"game{i}_{name}")
                     continue
                 try:
                     value = field.parse(row[name])
@@ -133,15 +142,40 @@ def adder_page():
                 except ValueError:
                     kind = "a whole number" if field.parse is int else "a number"
                     errors.append(f"Game {i + 1}: enter {kind} from 0 to {field.maximum} for {field.label}.")
+                    invalid.append(f"game{i}_{name}")
                     continue
                 if field.parse is float and round(value, 2) != value:
                     errors.append(f"Game {i + 1}: use at most two decimal places for {field.label}.")
+                    invalid.append(f"game{i}_{name}")
                     continue
                 parsed[name][i] = value
 
+        # Optional rating update: old rating and half-life, both or neither.
+        update_values = {}
+        entered_fields = [name for name in update_fields if update[name].strip()]
+        if entered_fields and len(entered_fields) < len(update_fields):
+            missing_name = next(name for name in update_fields if not update[name].strip())
+            errors.append(f"To see your rating change, also enter the {update_fields[missing_name].label}.")
+            invalid.append(missing_name)
+        elif entered_fields:
+            for name, field in update_fields.items():
+                try:
+                    value = field.parse(update[name])
+                    if not 0 <= value <= field.maximum:
+                        raise ValueError
+                except ValueError:
+                    errors.append(f"Enter a number from 0 to {field.maximum} for the {field.label}.")
+                    invalid.append(name)
+                    continue
+                if round(value, 2) != value:
+                    errors.append(f"Use at most two decimal places for the {field.label}.")
+                    invalid.append(name)
+                    continue
+                update_values[name] = value
+
         if not errors:
             try:
-                partner, opponent, team, estimate = estimate_rating(
+                partner, opponent, team, estimate, estimate_sd, game_count = estimate_rating(
                     partner_ratings=parsed["partner_rating"],
                     opponent1_ratings=parsed["opponent1_rating"],
                     opponent2_ratings=parsed["opponent2_rating"],
@@ -151,19 +185,40 @@ def adder_page():
             except ValueError as error:
                 errors.append(str(error))
             else:
+                margin = 1.96 * estimate_sd                      # ~95% reliability range
+                estimate_low = max(0.0, round(estimate - margin, 1))
+                estimate_high = round(estimate + margin, 1)
+
+                old = new_rating = rating_change = None
+                if len(update_values) == len(update_fields):
+                    old = update_values["old_rating"]
+                    half_life = update_values["half_life"]
+                    new_rating = round(
+                        (half_life * old + game_count * estimate) / (half_life + game_count), 1
+                    )
+                    rating_change = round(new_rating - old, 1)
+
                 session.permanent = True
                 for i in range(max_games):
                     for name in fields:
                         session[f"game{i}_{name}"] = parsed[name].get(i, "")
+                for name in update_fields:
+                    session[name] = update_values.get(name, "")
                 return render_template(
                     "result.html",
                     average_partner_rating=partner,
                     average_opponent_rating=opponent,
                     team_performance_rating=team,
                     estimated_rating=estimate,
+                    games=game_count,
+                    estimate_low=estimate_low,
+                    estimate_high=estimate_high,
+                    old_rating=old,
+                    new_rating=new_rating,
+                    rating_change=rating_change,
                 )
 
-    return render_template("form.html", rows=rows, fields=fields, errors=errors)
+    return render_template("form.html", rows=rows, fields=fields, update=update, errors=errors, invalid=invalid)
 
 
 @app.route("/robots.txt")

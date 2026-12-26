@@ -1,4 +1,4 @@
-from math import exp, fsum, log, tau
+from math import exp, fsum, log, sqrt, tau
 
 from scipy.optimize import brentq
 from scipy.special import log_ndtr
@@ -37,6 +37,23 @@ def _fit_player_rating(matchups):
     return brentq(slope, prior_center + min(step, 0) - 1, prior_center + max(step, 0) + 1)
 
 
+def _player_rating_sd(matchups, player, h=1e-3):
+    """Standard error of the fitted rating, from the curvature of the log-posterior
+    at its maximum (a Laplace approximation, validated against Monte Carlo). The
+    Gaussian prior keeps the curvature positive, so the result is always finite."""
+    prior_center = sum(even for even, _, _ in matchups) / len(matchups)
+
+    def log_posterior(player_rating):
+        total = -0.5 * ((player_rating - prior_center) / PLAYER_PRIOR_SD) ** 2
+        for even_rating, ours, theirs in matchups:
+            z = (player_rating - even_rating) / (2 * POINT_RATING_SCALE)
+            total += ours * log_ndtr(z) + theirs * log_ndtr(-z)
+        return total
+
+    information = -(log_posterior(player + h) - 2 * log_posterior(player) + log_posterior(player - h)) / h ** 2
+    return 1 / sqrt(information)
+
+
 def estimate_rating(partner_ratings, opponent1_ratings, opponent2_ratings, points_ours, points_theirs):
     game_ids = partner_ratings.keys()
     if any(column.keys() != game_ids for column in (opponent1_ratings, opponent2_ratings, points_ours, points_theirs)):
@@ -67,7 +84,9 @@ def estimate_rating(partner_ratings, opponent1_ratings, opponent2_ratings, point
         raise ValueError("Enter at least one complete row with points scored.")
 
     player = _fit_player_rating(matchups)
+    player_sd = _player_rating_sd(matchups, player)
     average_partner = weighted_partner_sum / total_points
     average_opponent = weighted_opponent_sum / total_points
     team = (player + average_partner) / 2
-    return tuple(round(value, 1) for value in (average_partner, average_opponent, team, player))
+    rounded = tuple(round(value, 1) for value in (average_partner, average_opponent, team, player))
+    return (*rounded, round(player_sd, 3), len(matchups))

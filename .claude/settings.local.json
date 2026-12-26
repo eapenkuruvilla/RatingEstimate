@@ -24,7 +24,12 @@
       "Bash(curl -s -o /dev/null -w \"HTTP %{http_code}\\\\n\" -L --max-time 25 https://ratingestimate.pythonanywhere.com/sitemap.xml)",
       "Bash(curl -s --max-time 25 https://ratingestimate.pythonanywhere.com/ -o live.html)",
       "Bash(awk 'BEGIN{p=0} /<head>/{p=1} {if\\(p\\)print} /<\\\\/head>/{p=0; exit}' live.html)",
-      "Bash(curl -s -o /dev/null -w \"HTTP %{http_code}  type=%{content_type}  bytes=%{size_download}\\\\n\" --max-time 25 https://ratingestimate.pythonanywhere.com/static/court.webp)"
+      "Bash(curl -s -o /dev/null -w \"HTTP %{http_code}  type=%{content_type}  bytes=%{size_download}\\\\n\" --max-time 25 https://ratingestimate.pythonanywhere.com/static/court.webp)",
+      "WebFetch(domain:www.11pickles.com)",
+      "WebFetch(domain:dev.to)",
+      "WebFetch(domain:www.dupr.com)",
+      "WebFetch(domain:www.thepicklebase.com)",
+      "WebFetch(domain:pickleland.com)"
     ]
   }
 }

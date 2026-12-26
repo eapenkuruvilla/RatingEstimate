@@ -39,15 +39,17 @@ p = Φ((r − even) / (2 × scale))
 
 Reading it from the inside out:
 
-- `even = opponent1 + opponent2 − partner` is your **break-even rating** for the game — the rating you would need for the two teams’ average ratings to be equal. (A team’s rating is the average of its two players, so solving `(r + partner) / 2 = (opponent1 + opponent2) / 2` gives it.) Playing exactly at `even` is a coin flip.
+- `even = opponent1 + opponent2 − partner` is your **break-even rating** for the game: the rating you would need for the two teams’ average ratings to be equal. (A team’s rating is the average of its two players, so solving `(r + partner) / 2 = (opponent1 + opponent2) / 2` gives it.) Playing exactly at `even` is a coin flip.
 - `r − even` is your **edge**, in rating points, over that break-even. The `2` turns it into a team-level gap, because moving one player by a point shifts the two-player team average by only half a point.
 - `scale` (0.87) converts the rating gap into standard-deviation units, so `(r − even) / (2 × scale)` is a **z-score**.
-- `Φ` is the standard normal cumulative distribution function — the S-curve that maps the z-score to a probability. `Φ(0) = 0.5` (an even match splits the points), and it saturates toward 0 or 1 as the gap grows, keeping the share within 0–100%.
+- `Φ` is the standard normal cumulative distribution function, the S-curve that maps the z-score to a probability. `Φ(0) = 0.5` (an even match splits the points), and it saturates toward 0 or 1 as the gap grows, keeping the share within 0–100%.
 - `p` is the resulting predicted **share of points**, equivalently the chance of winning any single rally.
 
-Each row then adds `our_points × log(p) + their_points × log(1 − p)` to the fit — the log-probability of that score if every point were a coin flip with win chance `p`. The estimator chooses the rating that maximizes this sum across all games, together with a Gaussian prior centered on the mean of the scored games’ even-match ratings. The prior keeps estimates finite for shutouts and gives more weight to observed performance as points accumulate.
+Each row then adds `our_points × log(p) + their_points × log(1 − p)` to the fit: the log-probability of that score if every point were a coin flip with win chance `p`. The estimator chooses the rating that maximizes this sum across all games, together with a Gaussian prior centered on the mean of the scored games’ even-match ratings. The prior keeps estimates finite for shutouts and gives more weight to observed performance as points accumulate. The result also reports a reliability range, a roughly 95% interval taken from the curvature of the fit, that narrows as you enter more games.
 
 The point scale (0.87 team-rating units) is reverse-engineered by fitting the model's point-share curve to [a published rating forecast of projected scores versus rating difference](https://www.reddit.com/r/Pickleball/comments/1nuz0ij/), weighting matchups within one rating point of even and discarding its censored blowout rows. The prior standard deviation (1.0 individual-rating unit) is an initial choice. Both are provisional. Calibration against actual match results, as opposed to the rating forecast, with later games held out to check predictive accuracy, is still pending. The displayed partner and opponent averages are weighted by points played. The displayed team rating averages the fitted player rating and average partner rating before rounding.
+
+Optionally, enter your **old rating** and a half-life to also see an updated rating. The half-life is the weight to give your old rating: set it to the number of recent rated games that rating reflects (DUPR® calls this weight the half-life). With half-life `k` and `n` scored games this session with performance `P`, the new rating is `(k × old + n × P) / (k + n)`. So when `n` reaches `k` the new rating sits halfway between your old rating and this session's performance, and a larger half-life moves it more slowly. The result shows the performance, the change, and the new rating.
 
 ## An equivalent view: inverse-variance weighting
 
@@ -57,13 +59,13 @@ The joint fit has a second reading that some find more intuitive. Solving a *sin
 r_game = even + 2 × scale × Φ⁻¹(our_points / (our_points + their_points))
 ```
 
-Combining those per-game estimates into one number is a weighted average — **inverse-variance (precision) weighting**, where each game’s weight is its information: how sharply its score pins the rating, which grows with the points played and how lopsided the matchup was. The Gaussian prior joins as one extra pseudo-game, fixed at the mean even-match rating:
+Combining those per-game estimates into one number is a weighted average, **inverse-variance (precision) weighting**, where each game’s weight is its information: how sharply its score pins the rating, which grows with the points played and how lopsided the matchup was. The Gaussian prior joins as one extra pseudo-game, fixed at the mean even-match rating:
 
 ```
 rating = ( Σ w_i · r_i  +  w_prior · center ) / ( Σ w_i  +  w_prior )
 ```
 
-This reproduces the joint fit — exactly when each game’s likelihood is quadratic, and to a close approximation otherwise — so “more points mean more say” is a consequence of the model, not a separate rule.
+This reproduces the joint fit (exactly when each game’s likelihood is quadratic, and to a close approximation otherwise), so “more points mean more say” is a consequence of the model, not a separate rule.
 
 The estimator still maximizes the summed log-likelihood directly, for two reasons: that form is exact where the quadratic approximation is not, and it handles **shutouts**. An 11–0 game has an infinite per-game estimate (`Φ⁻¹(1)`), which the weighted average cannot use but the joint fit folds in without trouble.
 
@@ -90,3 +92,7 @@ With the virtual environment active, run the test suite from the project directo
 ```sh
 python -m unittest -v
 ```
+
+---
+
+DUPR® is a registered trademark of its respective owner. This project is independent and not affiliated with, sponsored by, or endorsed by it.

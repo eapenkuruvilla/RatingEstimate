@@ -1,16 +1,29 @@
 {% extends "base.html" %}
 {% block title %}Estimated performance rating{% endblock %}
 {% block hero %}
-<h1 class="result-title">My estimated performance rating</h1>
+{% if new_rating is not none %}
+<h1 class="result-title">Your rating</h1>
+<div class="banner-figures">
+    <div class="figure"><span class="figure-label">Performance</span><p class="rating">{{ estimated_rating }}</p></div>
+    <div class="figure"><span class="figure-label">New rating</span><p class="rating">{{ new_rating }} <span class="delta" aria-label="change {{ "%+.1f"|format(rating_change) if rating_change else "0.0" }}">{{ "%+.1f"|format(rating_change) if rating_change else "0.0" }}</span></p></div>
+</div>
+{% else %}
+<h1 class="result-title">My estimated rating</h1>
 <p class="rating">{{ estimated_rating }}</p>
+{% endif %}
+<p class="confidence">Based on {{ games }} game{{ 's' if games != 1 else '' }}. Your rating is likely between {{ estimate_low }} and {{ estimate_high }}.</p>
 {% endblock %}
 {% block content %}
 <section class="panel">
     <div class="section-head"><h2>Rating breakdown</h2></div>
     <dl class="metrics">
-        <div><dt>Average partner rating</dt><dd>{{ average_partner_rating }}</dd></div>
-        <div><dt>Average opponent rating</dt><dd>{{ average_opponent_rating }}</dd></div>
-        <div><dt>Team performance rating</dt><dd>{{ team_performance_rating }}</dd></div>
+        <div><dt>Average partner rating</dt><dd>{{ average_partner_rating }}</dd><p class="metric-note">Your partners’ ratings, weighted by points played.</p></div>
+        <div><dt>Average opponent rating</dt><dd>{{ average_opponent_rating }}</dd><p class="metric-note">Your opponents’ ratings, weighted by points played.</p></div>
+        <div><dt>Team performance rating</dt><dd>{{ team_performance_rating }}</dd><p class="metric-note">Midpoint of your estimated rating and your average partner.</p></div>
+        {% if new_rating is not none %}
+        <div><dt>Old rating</dt><dd>{{ old_rating }}</dd><p class="metric-note">The rating you entered.</p></div>
+        <div><dt>Rating change</dt><dd>{{ "%+.1f"|format(rating_change) if rating_change else "0.0" }}</dd><p class="metric-note">How far this result moves your old rating.</p></div>
+        {% endif %}
     </dl>
     <div class="actions"><a class="primary" href="{{ url_for('adder_page') }}">Estimate again <span aria-hidden="true">→</span></a></div>
 </section>

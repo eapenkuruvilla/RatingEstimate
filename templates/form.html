@@ -10,7 +10,7 @@
         <button class="quiet" id="clear" type="button" hidden>Clear all</button>
     </div>
     {% if errors %}
-    <ul class="errors" role="alert">{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
+    <ul class="errors" role="alert" tabindex="-1">{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
     {% endif %}
     {% set labels = {'partner_rating':'Partner rating', 'opponent1_rating':'Opponent 1 rating', 'opponent2_rating':'Opponent 2 rating', 'points_ours':'Our points', 'points_theirs':'Their points'} %}
     <div class="grid-head game-grid" aria-hidden="true">
@@ -23,9 +23,10 @@
             <legend class="sr-only">Game {{ game + 1 }}</legend>
             <span class="game-number" aria-hidden="true"><span>Game </span>{{ '%02d'|format(game + 1) }}</span>
             {% for name, field in fields.items() %}
+            {% set iname = 'game' ~ game ~ '_' ~ name %}
             <label>
                 <span class="field-label">{{ labels[name] }}</span>
-                <input name="game{{ game }}_{{ name }}" value="{{ row[name] }}" type="number" inputmode="{{ 'numeric' if field.step == 1 else 'decimal' }}" min="0" max="{{ field.maximum }}" step="{{ field.step }}" placeholder="—">
+                <input name="{{ iname }}" value="{{ row[name] }}" type="number" inputmode="{{ 'numeric' if field.step == 1 else 'decimal' }}" min="0" max="{{ field.maximum }}" step="{{ field.step }}" placeholder="—"{% if iname in invalid %} aria-invalid="true"{% endif %}>
             </label>
             {% endfor %}
         </fieldset>
@@ -33,6 +34,17 @@
     </div>
     <div class="actions">
         <button class="secondary" type="button" id="add" hidden><span aria-hidden="true">＋</span> Add game</button>
+    </div>
+    {% set update_open = update.old_rating or update.half_life or 'old_rating' in invalid or 'half_life' in invalid %}
+    <details class="optional-section" id="rating-change" open{% if update_open %} data-force-open="true"{% endif %}>
+        <summary class="section-head"><h2>Rating change <span class="opt">(optional)</span></h2></summary>
+        <p class="optional-desc">Want to see how these games would move your rating? Enter your old rating and how many past games it’s worth. A higher number keeps your old rating steadier; a lower one lets these games count for more. (DUPR® calls that number the half-life, which appears only in its web app, not the mobile app.)</p>
+        <div class="update-fields">
+            <label><span class="field-label">Old rating</span><input name="old_rating" value="{{ update.old_rating }}" type="number" inputmode="decimal" min="0" max="9.99" step="0.01" placeholder="—"{% if 'old_rating' in invalid %} aria-invalid="true"{% endif %}></label>
+            <label><span class="field-label">Past games weight (half-life)</span><input name="half_life" value="{{ update.half_life }}" type="number" inputmode="decimal" min="0" max="9.99" step="0.01" placeholder="—"{% if 'half_life' in invalid %} aria-invalid="true"{% endif %}></label>
+        </div>
+    </details>
+    <div class="actions">
         <button class="primary" type="submit">Estimate rating <span aria-hidden="true">→</span></button>
     </div>
 </form>

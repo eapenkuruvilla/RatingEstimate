@@ -8,7 +8,7 @@
 
 ## Behavior to preserve
 
-- Pass the same game IDs in all five mappings accepted by `estimate_rating`. IDs are original form row indices and can have gaps. The return order is average partner rating, average opponent rating, team performance rating, then individual estimate.
+- Pass the same game IDs in all five mappings accepted by `estimate_rating`. IDs are original form row indices and can have gaps. The return order is average partner rating, average opponent rating, team performance rating, individual estimate, the estimate's standard error, and the number of scored games.
 - Keep submitted rows local to each request. On a validation error, redisplay the submitted values and identify the row using its one-based number. Update the session only after the estimate succeeds.
 - Preserve the `game{index}_{field}` names when working with saved forms. The form and session use the same keys. Render their values through Jinja’s HTML autoescaping.
 

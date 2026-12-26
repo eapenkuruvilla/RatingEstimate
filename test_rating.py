@@ -1,4 +1,5 @@
 import os
+import re
 import secrets
 import shutil
 import tempfile
@@ -39,7 +40,7 @@ class RatingTests(unittest.TestCase):
 
     def test_complete_games_can_use_any_rows(self):
         first = self.submit(game(0))
-        self.assertIn("My estimated performance rating", first)
+        self.assertIn("My estimated rating", first)
         self.assertEqual(first, self.submit(game(9)))
 
         consecutive = self.submit(game(0) | game(1, ours="1", theirs="11"))
@@ -50,7 +51,7 @@ class RatingTests(unittest.TestCase):
         for data in ({}, game(3, ours="0", theirs="0")):
             with self.subTest(data=data):
                 self.assertIn("at least one complete row with points", self.submit(data))
-        self.assertIn("My estimated performance rating", self.submit(game(3, theirs="0")))
+        self.assertIn("My estimated rating", self.submit(game(3, theirs="0")))
 
     def test_error_page_preserves_edits_and_session_preserves_last_success(self):
         self.submit(game(0))
@@ -91,6 +92,57 @@ class RatingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             estimate_rating({1: 3.5}, {2: 4}, {1: 4}, {1: 11}, {1: 8})
 
+    def test_rating_update_off_without_inputs(self):
+        page = self.submit(game(0))
+        self.assertIn("My estimated rating", page)
+        self.assertNotIn("New rating", page)
+
+    def test_rating_update_blends_current_and_performance(self):
+        page = self.submit(game(0) | {"old_rating": "3.0", "half_life": "1"})
+        performance = float(re.search(r'<p class="rating">([\d.]+)</p>', page).group(1))
+        new = float(re.search(r'New rating</span>\s*<p class="rating">([\d.]+)', page, re.S).group(1))
+        # one game, half-life 1: current rating and the game carry equal weight
+        self.assertAlmostEqual(new, round((1 * 3.0 + 1 * performance) / (1 + 1), 1), places=6)
+        self.assertIn("Old rating", page)
+        self.assertIn("Rating change", page)
+
+    def test_rating_update_zero_half_life_adopts_performance(self):
+        page = self.submit(game(0) | {"old_rating": "3.0", "half_life": "0"})
+        performance = float(re.search(r'<p class="rating">([\d.]+)</p>', page).group(1))
+        new = float(re.search(r'New rating</span>\s*<p class="rating">([\d.]+)', page, re.S).group(1))
+        self.assertEqual(new, performance)
+
+    def test_rating_update_requires_both_fields(self):
+        page = self.submit(game(0) | {"old_rating": "3.0"})
+        self.assertIn("To see your rating change", page)
+        self.assertNotIn("My estimated rating", page)
+
+    def test_rating_update_rejects_out_of_range(self):
+        page = self.submit(game(0) | {"old_rating": "3.0", "half_life": "50"})
+        self.assertIn("for the half-life", page)
+        self.assertNotIn("My estimated rating", page)
+
+    def test_invalid_field_is_marked_for_correction(self):
+        page = self.submit(game(0, partner=""))
+        self.assertRegex(page, r'name="game0_partner_rating"[^>]*aria-invalid="true"')
+        self.assertNotIn("My estimated rating", page)
+
+    def test_result_explains_each_metric(self):
+        page = self.submit(game(0))
+        self.assertIn("weighted by points played", page)
+
+    def test_result_shows_reliability_range(self):
+        page = self.submit(game(0))
+        self.assertIn("Based on 1 game.", page)
+        self.assertRegex(page, r"likely between [\d.]+ and [\d.]+")
+
+    def test_update_section_open_by_default(self):
+        fresh = self.client.get("/").get_data(as_text=True)
+        self.assertIn('id="rating-change" open', fresh)   # expanded by default
+        self.assertNotIn("data-force-open", fresh)        # not forced when empty
+        page = self.submit(game(0) | {"old_rating": "3.0"})
+        self.assertIn('data-force-open="true"', page)     # forced open when it has input
+
 
 class RatingMathTests(unittest.TestCase):
     @staticmethod
@@ -112,7 +164,7 @@ class RatingMathTests(unittest.TestCase):
                                 self.estimate(nine_wins + [(9, 11)])[3])
 
     def test_balanced_results_recover_the_even_match_rating(self):
-        self.assertEqual(self.estimate([(11, 8), (8, 11)]), (4.0, 4.0, 4.0, 4.0))
+        self.assertEqual(self.estimate([(11, 8), (8, 11)])[:4], (4.0, 4.0, 4.0, 4.0))
 
     def test_repeated_shutouts_strengthen_the_evidence(self):
         win = self.estimate([(11, 0)])[3]
@@ -152,10 +204,10 @@ class RatingMathTests(unittest.TestCase):
         self.assertGreater(self.estimate([(11, 8)], [4])[3], self.estimate([(11, 8)], [3])[3])
 
     def test_partial_and_complete_scores_count_points_the_same_way(self):
-        self.assertEqual(self.estimate([(10, 9), (1, 1), (8, 11)]),
-                         self.estimate([(11, 10), (8, 11)]))
-        self.assertEqual(self.estimate([(11, 10), (0, 0)], [4, 8]),
-                         self.estimate([(11, 10)]))
+        self.assertEqual(self.estimate([(10, 9), (1, 1), (8, 11)])[:4],
+                         self.estimate([(11, 10), (8, 11)])[:4])
+        self.assertEqual(self.estimate([(11, 10), (0, 0)], [4, 8])[:4],
+                         self.estimate([(11, 10)])[:4])
 
 
 class ContactTests(unittest.TestCase):
